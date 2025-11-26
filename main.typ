@@ -2,6 +2,7 @@
 #import themes.metropolis: *
 #import "@preview/fletcher:0.5.8": diagram, edge, node, shapes.diamond
 #import "@preview/showybox:2.0.4": showybox
+#import "@preview/plotsy-3d:0.2.1": *
 
 #let blue = blue.darken(30%)
 #show: metropolis-theme.with(
@@ -24,7 +25,7 @@
   subtitle: [
   ],
   authors: [Martin Kronberger],
-  institution: [Advanced Machine Learning \ Technical Wien],
+  institution: [Advanced Machine Learning \ TU Wien],
   date: datetime.today().display("[month repr:long] [day], [year]"),
 )
 
@@ -71,23 +72,48 @@
   ],
 )
 
+== Before the Transformer: A Quick Look Back
+
+#slide(
+  composer: (1fr, 1fr),
+  [
+    *Goal:* Translate sequences (e.g., text).
+
+    *Method:* Sequence-to-Sequence (Seq2Seq) models.
+    - *Encoder:* Reads input sequence.
+
+    - *Decoder:* Generates output sequence.
+
+    *Building Blocks:*
+    - Mostly Recurrent Neural Networks (RNNs).
+
+    - Some use of Convolutional Neural Networks (CNNs).
+  ],
+  [
+    // This is where a picture can be added.
+    // For example:
+    // #image("assets/seq2seq-diagram.png", width: 100%)
+  ],
+)
+
 == Problem 1: Long-Range Dependencies
 #slide(
   composer: (1fr, 1fr),
 
   [
     *Long-Range Dependencies*
+    - A key challenge for both RNNs and CNNs
+
     - Signal must traverse many steps
 
-    - Path length = $O(n)$ for distance $n$
-
-    - Gradient flow becomes difficult
+    - Path length grows with the distance
 
     - Hard to learn distant relationships
 
     - Limits model's context understanding
   ],
   [
+    #image("assets/diagrams-long-range-dependencies.pdf", width: 100%)
   ],
 )
 
@@ -109,6 +135,7 @@
     - Training time scales poorly
   ],
   [
+    #image("assets/diagrams-sequential.pdf", width: 100%)
   ],
 )
 
@@ -253,6 +280,7 @@
 #slide(
   composer: (1fr, 1fr),
   [
+    === Original Hamiltonian
     #v(0.5em)
     #box()[$ H = H_F + H_"ex" $]
     #v(0.5em)
@@ -274,15 +302,22 @@
     - Classical spins $bold(S)_i$ couple to electron spins
   ],
   [
-    === Effective Spin Problem
+  ],
+)
+
+#slide(
+  composer: (1fr, 1fr),
+  [
+
     Partition function:
-    $ Z = sum_({bold(S)}) W({bold(S)}) $
 
     #v(0.5em)
 
-    #box()[
+    $ Z = sum_({bold(S)}) W({bold(S)}) $
 
-      Boltzmann weight:
+    Boltzmann weight:
+
+    #box()[
       $ W({bold(S)}) = product_n [1 + e^(-beta(mu - E_n ({bold(S)})))] $
     ]
 
@@ -291,25 +326,18 @@
     where $E_n ({bold(S)})$ = eigenvalues for fixed spins
 
     #v(1em)
+    *Problem:* Computing $W({bold(S)})$ requires full diagonalization!
 
-    *Result:* Sample spin configurations only, \
-    fermions encoded in $W({bold(S)})$
+  ],
+  [
+
   ],
 )
 
 == Self-Learning Monte Carlo (SLMC)
 
-=== The Challenge
-
-Want to sample spin configurations with probability:
-$ W({bold(S)}) = product_n [1 + e^(-beta(mu - E_n({bold(S)})))] $
-
-*Problem:* Computing $W({bold(S)})$ requires full diagonalization!
-
-→ Expensive for each Monte Carlo step
-
 #slide(
-  composer: (1fr, 1fr),
+  composer: (1.5fr, 1fr),
   [
     *Step 1: Build effective model*
 
@@ -330,15 +358,39 @@ $ W({bold(S)}) = product_n [1 + e^(-beta(mu - E_n({bold(S)})))] $
     Only compute expensive $W$ here!
   ],
   [
-    *The Magic:*
 
-    - Generate many proposals with $W_"eff"$ (cheap)
-    - Only evaluate $W$ once per accepted config (expensive)
-    - Self-improve: train $H_"eff"$ on generated samples
+  ],
+)
+
+== Symmetry of the Original Hamiltonian
+
+#slide(
+  composer: (1fr, 1fr),
+  [
+    === Physical Symmetry
+
+    The original Hamiltonian has
+
+    *O(3) symmetry*:
+
+    $ H(bold(S)) = H(R bold(S)) $
+
+    for any rotation $R$ in spin space.
 
     #v(1em)
 
-    *Result:* Drastically reduced autocorrelation time
+    *Why?*
+    - Hopping $H_F$: no spin dependence
+    - Coupling $H_"ex" = J/2 sum_i bold(S)_i dot.c hat(bold(sigma))_i$: \
+      dot product invariant under joint rotation
+
+    #v(1em)
+
+    *No preferred direction in spin space!*
+
+  ],
+  [
+    #image("assets/diagrams-hamiltonian-invariance.pdf", height: 100%)
   ],
 )
 
@@ -397,65 +449,40 @@ $ W({bold(S)}) = product_n [1 + e^(-beta(mu - E_n({bold(S)})))] $
 
     #v(1em)
 
-    *Example:* Gradient field
-    $ f(bold(x)) = nabla phi(bold(x)) $
+    *Example:* Inverting Pictures
 
-    Rotate the input → output rotates the same way
+    $
+      "Rotate" arrow "Invert" \ hat(=) \ "Invert" arrow "Rotate"
+    $
 
     #v(1em)
 
     *For spins:* Effective spin field $bold(S)_"eff"$ is equivariant
     #v(1em)
-    $ bold(S)_"eff"(R bold(S)) = R bold(S)_"eff"(bold(S)) $
+    $ bold(S)_"eff" (R bold(S)) = R bold(S)_"eff" (bold(S)) $
   ],
   [
-    Some
-
+    #image("assets/diagrams-equivariance.pdf", width: 100%)
   ],
 )
 
 
-== Symmetry of the Original Hamiltonian
+
+== Building an Effective Model
 
 #slide(
   composer: (1fr, 1fr),
   [
-    === Physical Symmetry
-
-    The original Hamiltonian has
-
-    *O(3) symmetry*:
-
-    $ H(bold(S)) = H(R bold(S)) $
-
-    for any rotation $R$ in spin space.
-
-    #v(1em)
-
-    *Why?*
-    - Hopping $H_F$: no spin dependence
-    - Coupling $H_"ex" = J/2 sum_i bold(S)_i dot.c hat(bold(sigma))_i$: \
-      dot product invariant under joint rotation
-
-    #v(1em)
-
-    *No preferred direction in spin space!*
-
-  ],
-  [
-    === Effective Model Must Respect This
-
-    Boltzmann weight is symmetric:
-    $ W({bold(S)}) = W({R bold(S)}) $
-
-    #v(1em)
-
-    Since $W_"eff" = e^(-beta H_"eff")$, we need:
-    $ H_"eff" (bold(S)) = H_"eff" (R bold(S)) $
+    === Effective Model Must Respect symmetry of the Hamiltonian
 
     #v(1em)
 
     *Solution:* Build $H_"eff"$ from rotationally \
     invariant quantities (dot products, Gram matrix)
+
+
+  ],
+  [
+
   ],
 )
