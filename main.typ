@@ -25,7 +25,7 @@
   subtitle: [
   ],
   authors: [Martin Kronberger],
-  institution: [Advanced Machine Learning \ TU Wien],
+  institution: [Advanced Machine Learning -- WS 2025 \ TU Wien],
   date: datetime.today().display("[month repr:long] [day], [year]"),
 )
 
@@ -45,10 +45,13 @@
 
 == Overview:
 
+
 #slide(
   composer: (1fr, 1fr),
   [
     *Transformer Architecture*
+    - Some History
+
     - Problems they tried to solve
 
     - The attention mechanism and multi-Head Attention
@@ -57,11 +60,15 @@
   ],
   [
     *Equivariant Transformers*
-    - What is Invariance and Equivariance
+    - Double exchange model
 
-    - Introducing the double exchange model
+    - Self Learning Monte Carlo
 
-    -
+    - Invariance and Equivariance
+
+    - Equivariant effective model
+
+    - Results and scaling
   ],
 )
 
@@ -72,27 +79,27 @@
   ],
 )
 
-== Before the Transformer: A Quick Look Back
+== Before the Transformer
 
 #slide(
   composer: (1fr, 1fr),
   [
     *Goal:* Translate sequences (e.g., text).
 
-    *Method:* Sequence-to-Sequence (Seq2Seq) models.
-    - *Encoder:* Reads input sequence.
-
-    - *Decoder:* Generates output sequence.
 
     *Building Blocks:*
     - Mostly Recurrent Neural Networks (RNNs).
 
-    - Some use of Convolutional Neural Networks (CNNs).
+    - More modern versions used an Attention Mechanism in some places
+
+    - Used to map connections between input and output tokens
+
+    *Transformer innovation:*
+
+    "What if we used *only* attention?"
   ],
   [
-    // This is where a picture can be added.
-    // For example:
-    // #image("assets/seq2seq-diagram.png", width: 100%)
+    #image("assets/attention-map.png", width: 100%)
   ],
 )
 
@@ -138,7 +145,6 @@
     #image("assets/diagrams-sequential.pdf", width: 100%)
   ],
 )
-
 
 == Attention Mechanism
 
@@ -198,7 +204,7 @@
   ],
 )
 
-== Basic Encoder-Decoder Architecture
+== Encoder-Decoder Architecture
 
 #slide(
   composer: (1.5fr, 1fr),
@@ -207,20 +213,16 @@
 
     English → German
 
-    *Transformer innovation:*
-
-    "What if we used *only* attention?"
-
     *Architecture:*
     - *Encoder:*
-    Process input sequence → representations
+      - Process input sequence → representations
 
     - *Decoder:*
       - Generate output sequence autoregressively
       - While attending to the input through the encoder
 
   ],
-  [#align(center)[#image("assets/encoder-decoder.pdf", height: 100%)]],
+  [#align(center)[#image("assets/diagrams-encoder-decoder.pdf", height: 100%)]],
 )
 == Encoder
 
@@ -268,10 +270,81 @@
   [#align(center)[#image("assets/diagrams-decoder.pdf", height: 140%)]],
 )
 
+== Results and Summary
+
+== Summary: Attention is All You Need
+
+#slide[
+  #grid(
+    columns: (1fr, 1fr),
+    gutter: 2em,
+    [
+      === The Revolution
+
+      *Before:* Sequential processing (RNNs)
+      - Long-range dependencies: $O(n)$ steps
+      - Cannot parallelize within examples
+      - Slow training
+
+      #v(1em)
+
+      *After:* Pure attention (Transformer)
+      - Long-range dependencies: $O(1)$ steps
+      - Fully parallelizable
+      - Fast, scalable training
+
+      #v(1em)
+
+    ],
+    [
+      === Key Results
+
+      *Translation Quality*
+      - BLEU 28.4 (EN→DE): +2.0 over previous SOTA
+      - BLEU 41.8 (EN→FR): new record
+      - Trained in 3.5 days vs weeks for RNNs
+
+      *Legacy:* Foundation for GPT, BERT, and modern LLMs
+    ],
+  )
+]
+
 #title-slide(
   title: text(size: 30pt)[
     Self-learning Monte Carlo with equivariant Transformer \
     #text(size: 12pt)[_Yuki Nagai, Akio Tomiya_  ]
+  ],
+  subtitle: [
+  ],
+  authors: [Martin Kronberger],
+  institution: [Advanced Machine Learning -- WS 2025 \ TU Wien],
+  date: datetime.today().display("[month repr:long] [day], [year]"),
+)
+
+== Motivation: Why This Work?
+
+#slide(
+  composer: (1fr, 1fr),
+  [
+    === The Physics Question
+
+    *Double Exchange Model:* electrons coupled to classical spins
+
+    #v(1em)
+
+    *What we want:* Physical observables
+    - Magnetization, phase transitions, correlations
+    - Requires sampling from Boltzmann distribution $W(\{bold(S)\})$
+
+    #v(1em)
+
+  ],
+  [
+    === The problem:
+    Computing $W$ requires full diagonalization → *extremely expensive!*
+
+    === The Goal
+    *Accelerate Monte Carlo sampling while keeping results exact*
   ],
 )
 
@@ -302,6 +375,9 @@
     - Classical spins $bold(S)_i$ couple to electron spins
   ],
   [
+    #align(center)[
+      #image("assets/diagrams-double-exchange.pdf", height: 80%)
+    ]
   ],
 )
 
@@ -330,7 +406,9 @@
 
   ],
   [
-
+    #align(center)[
+      #image("assets/diagrams-double-exchange-simple.pdf", height: 80%)
+    ]
   ],
 )
 
@@ -339,26 +417,25 @@
 #slide(
   composer: (1.5fr, 1fr),
   [
-    *Step 1: Build effective model*
+    *Build effective model*
 
     Train $H_"eff"$ to approximate:
-    $ W_"eff"({bold(S)}) approx W({bold(S)}) $
+    $ W({bold(S)}) approx W_"eff"({bold(S)}) = exp(-beta H_"eff") $
 
-    *Step 2: Proposal chain*
+    *Proposal chain (run n-times)*
 
-    Use cheap $W_"eff"$ to generate proposals:
-    $ {bold(S)} arrow.r {bold(S)'} $
+    - Use cheap $W_"eff"$ to generate proposals:
 
-    *Step 3: Accept/Reject*
+    - Accept/Reject using previous $W_"eff"$
+
+    *Accept/Reject*
 
     $
-      A({bold(S)'}, {bold(S)}) = min(1, W({bold(S)'}) / W({bold(S)}) dot.c W_"eff"({bold(S)}) / W_"eff"({bold(S)'}))
+      A({bold(S)'}, {bold(S)}) = min(1, W({bold(S)'}) / W({bold(S)}) dot.c (W_"eff" ({bold(S)}) ) / (W_"eff" ({bold(S)'})))
     $
-
-    Only compute expensive $W$ here!
   ],
   [
-
+    #image("assets/diagrams-self-learning-monte-carlo.pdf", height: 100%)
   ],
 )
 
@@ -401,19 +478,16 @@
   [
     #box()[
 
-      A function $f$ is *invariant* if rotating the input doesn't change the output:
+      A function $f$ is *invariant* under rotations \ if rotating the input doesn't change the output:
 
       $ f(R bold(x)) = f(bold(x)) $
     ]
-
-    #v(1em)
 
     *Example:* Distance from origin
     $ f(bold(x)) = ||bold(x)|| $
 
     Rotate the point → distance stays the same
 
-    #v(1em)
 
     *For spins:* Energy $H({bold(S)})$ should be invariant
 
@@ -443,11 +517,9 @@
   composer: (1.5fr, 1fr),
   [
     #box()[
-      A function $f$ is *equivariant* if rotating the input rotates the output:
+      A function $f$ is *equivariant* under rotations \ if rotating the input rotates the output:
       $ f(R bold(x)) = R f(bold(x)) $
     ]
-
-    #v(1em)
 
     *Example:* Inverting Pictures
 
@@ -455,7 +527,6 @@
       "Rotate" arrow "Invert" \ hat(=) \ "Invert" arrow "Rotate"
     $
 
-    #v(1em)
 
     *For spins:* Effective spin field $bold(S)_"eff"$ is equivariant
     #v(1em)
@@ -467,22 +538,108 @@
 )
 
 
-
 == Building an Effective Model
 
 #slide(
   composer: (1fr, 1fr),
   [
-    === Effective Model Must Respect symmetry of the Hamiltonian
+    1. *Gram Matrix* (invariant):
 
-    #v(1em)
+    Represents the main building block
+    #box[
+      $ G(bold(S)) = bold(S) bold(S)^T $
+    ]
 
-    *Solution:* Build $H_"eff"$ from rotationally \
-    invariant quantities (dot products, Gram matrix)
-
-
+    2. *Query, Key, Value* (equivariant):
+    #box[
+      $
+        bold(S)^I = hat(W)^I bold(S) = sum_(chevron.l i, j chevron.r_n) A_n S_(j mu)
+      $
+      where $I = K, Q, V$ \
+    ]
+    and $hat(W)^I$ are learned parameters
   ],
   [
-
+    #align(center)[
+      #image("assets/diagrams-encoder-equivariant.pdf", height: 130%)
+    ]
   ],
 )
+
+#slide(
+  composer: (1fr, 1fr),
+  [
+    3. *Attention weights* (invariant):
+    #box[
+      $ M_(i j) = sigma(1/sqrt(3) sum_mu S^Q_(i mu) S^K_(j mu)) $
+    ]
+
+    4. *Effective Spin Field* (equivariant):
+    #box[
+      $ bold(S)_"eff" = M bold(S)^V $
+    ]
+
+
+    5. *Effective Hamiltonian*: (invariant)
+    #box[
+      $ H_"eff" = "Tr"[bold(S)_"eff" (hat(J) bold(S)_"eff")^T] + E_0 $
+    ]
+  ],
+  [
+    #align(center)[
+      #image("assets/diagrams-attention-equivariant.pdf", height: 100%)
+    ]
+  ],
+)
+== Summary: Equivariant Transformers for Physics Simulations
+
+#slide[
+  #grid(
+    columns: (1fr, 1fr),
+    gutter: 2em,
+    [
+      *Work done:*
+      - Transformer architecture (long-range correlations)
+
+      - Equivariance constraints (physical symmetries)
+
+      *Key Results:*
+      - Acceptance ratio improves from ~21% (linear) to ~80% (6-layer Transformer)
+
+      - Exhibits scaling law similar to large language models
+
+      - Parameter count independent of system size $N$
+    ],
+    [
+      *Accelerates Monte Carlo*
+      - Fewer expensive diagonalizations needed
+
+      - Self-improving during simulation
+
+      *Generalizable approach:*
+      - Works across temperature ranges
+
+      - Reproduces antiferromagnetic phase transitions
+
+      - Framework applies to other physics systems
+
+    ],
+  )
+]
+
+#title-slide(
+  title: text(size: 30pt)[
+    Attention is all you need\
+    #text(size: 12pt)[_Ashish Vaswan, Noam Shazeer and others_]
+    #line(length: 90%, stroke: 1pt + blue)
+    Self-learning Monte Carlo with equivariant Transformer \
+    #text(size: 12pt)[_Yuki Nagai, Akio Tomiya_  ]
+  ],
+  subtitle: [
+  ],
+  authors: [Martin Kronberger],
+  institution: [Advanced Machine Learning -- WS 2025 \ TU Wien],
+  date: datetime.today().display("[month repr:long] [day], [year]"),
+)
+== Full Transformer
+#align(center)[#image("assets/diagrams-transformer.pdf", height: 120%)]
